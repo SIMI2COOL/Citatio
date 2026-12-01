@@ -1,5 +1,5 @@
 # =============================================================================
-# Se ejecuta al PUBLICAR una release (tag v1.0.9, etc.), o manualmente desde Actions.
+# Se ejecuta al PUBLICAR una release (tag v1.1.0, etc.), o manualmente desde Actions.
 #
 # GitHub ejecuta este workflow según la rama por defecto del repo (aquí: **dev**).
 # Si no corre al publicar un release, comprobá que este archivo exista en `dev` y que el tag
@@ -8,23 +8,12 @@
 # “Run workflow” solo sube artefactos de prueba; no adjunta al release.
 # =============================================================================
 
-name: Release — Windows, macOS & Linux
+name: Release — Windows installer + Linux tarball
 
 on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      release_tag:
-        description: "Optional existing release tag (e.g. v1.1.0) to attach builds to"
-        required: false
-        default: ""
-        type: string
-      macos_only:
-        description: "Only run the macOS (.dmg) job"
-        required: false
-        default: false
-        type: boolean
 
 permissions:
   contents: write
@@ -32,7 +21,6 @@ permissions:
 jobs:
   windows:
     name: Windows (.exe)
-    if: github.event_name != 'workflow_dispatch' || !inputs.macos_only
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -68,11 +56,7 @@ jobs:
         shell: powershell
         run: |
           if ("${{ github.event_name }}" -eq "workflow_dispatch") {
-            if ("${{ inputs.release_tag }}" -ne "") {
-              $version = "${{ inputs.release_tag }}"
-            } else {
-              $version = "manual-${{ github.run_number }}"
-            }
+            $version = "manual-${{ github.run_number }}"
           } else {
             $version = "${{ github.ref_name }}"
           }
@@ -82,81 +66,21 @@ jobs:
           iscc /DMyAppVersion=$safeVersion /DMyOutputBaseFilename=$installerName .\desktop\CitatioInstaller.iss
           "INSTALLER_PATH=desktop/dist/$installerName.exe" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
-      - name: Upload installer artifact (manual runs without release_tag)
-        if: github.event_name == 'workflow_dispatch' && inputs.release_tag == ''
+      - name: Upload installer artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Citatio-Setup
           path: ${{ env.INSTALLER_PATH }}
 
       - name: Attach installer to release
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || github.ref_name }}
           files: ${{ env.INSTALLER_PATH }}
-
-  macos:
-    name: macOS (.dmg)
-    runs-on: macos-15-intel
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Build macOS app bundle
-        run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ -n "${{ inputs.release_tag }}" ]; then
-              TAG="${{ inputs.release_tag }}"
-            else
-              TAG="manual-${{ github.run_number }}"
-            fi
-          else
-            TAG="${{ github.ref_name }}"
-          fi
-          VERSION="${TAG#v}"
-          SAFE=$(echo "$VERSION" | sed 's/[^0-9A-Za-z._-]/-/g')
-          echo "SAFE_VERSION=$SAFE" >> "$GITHUB_ENV"
-          chmod +x desktop/build_macos.sh
-          (cd desktop && CITATIO_VERSION="$SAFE" ./build_macos.sh)
-
-      - name: Smoke test macOS bundle
-        run: |
-          QT_QPA_PLATFORM=offscreen ./desktop/dist/Citatio.app/Contents/MacOS/Citatio --self-test
-
-      - name: Package macOS disk image (.dmg)
-        run: |
-          DMG="Citatio-macOS-${SAFE_VERSION}.dmg"
-          STAGE=$(mktemp -d)
-          cp -R desktop/dist/Citatio.app "$STAGE/Citatio.app"
-          ln -s /Applications "$STAGE/Applications"
-          hdiutil create -volname "Citatio" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
-          rm -rf "$STAGE"
-          echo "DMG_PATH=$DMG" >> "$GITHUB_ENV"
-          ls -la "$DMG"
-
-      - name: Upload DMG artifact (manual runs without release_tag)
-        if: github.event_name == 'workflow_dispatch' && inputs.release_tag == ''
-        uses: actions/upload-artifact@v4
-        with:
-          name: Citatio-macOS-dmg
-          path: ${{ env.DMG_PATH }}
-
-      - name: Attach DMG to release
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ inputs.release_tag || github.ref_name }}
-          files: ${{ env.DMG_PATH }}
 
   linux:
     name: Linux (.tar.gz)
-    if: github.event_name != 'workflow_dispatch' || !inputs.macos_only
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -189,11 +113,7 @@ jobs:
       - name: Package release tarball
         run: |
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ -n "${{ inputs.release_tag }}" ]; then
-              TAG="${{ inputs.release_tag }}"
-            else
-              TAG="manual-${{ github.run_number }}"
-            fi
+            TAG="manual-${{ github.run_number }}"
           else
             TAG="${{ github.ref_name }}"
           fi
@@ -205,16 +125,15 @@ jobs:
           echo "ARCHIVE_PATH=$ARCHIVE" >> "$GITHUB_ENV"
           ls -la "$ARCHIVE"
 
-      - name: Upload tarball artifact (manual runs without release_tag)
-        if: github.event_name == 'workflow_dispatch' && inputs.release_tag == ''
+      - name: Upload tarball artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: Citatio-Linux-tarball
           path: ${{ env.ARCHIVE_PATH }}
 
       - name: Attach tarball to release
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.release_tag || github.ref_name }}
           files: ${{ env.ARCHIVE_PATH }}
