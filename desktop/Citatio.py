@@ -45,7 +45,7 @@ from theme import LIGHT, palette_for_mode, qss
 
 
 APP_NAME = "Citatio"
-APP_VERSION = "1.0.9"
+APP_VERSION = "1.1.0"
 
 
 def _windows_native_clear_maximized(window: QWidget) -> None:
@@ -130,18 +130,31 @@ def _make_combo_popup_opaque(combo: QComboBox, field_bg: str | None = None) -> N
 
 def _resolve_dist_icon() -> Path | None:
     """
-    Return the icon file shipped alongside the app or in `dist/` (if present).
+    Return the icon file shipped alongside the app, inside PyInstaller bundle, or in `dist/`.
     Used for the window icon and Desktop shortcut icon on platforms that support it.
     """
     candidates = []
     if getattr(sys, "frozen", False):
         exe_dir = Path(sys.executable).resolve().parent
         candidates.append(exe_dir / "svgviewer-output (3) (1).ico")
+        if sys.platform == "darwin":
+            candidates.append(exe_dir.parent / "Resources" / "Icon.icns")
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        mp = Path(meipass)
+        candidates.extend(
+            [
+                mp / "svgviewer-output (3) (1).ico",
+                mp / "icon.ico",
+                mp / "icon.icns",
+            ]
+        )
     base_dir = Path(__file__).resolve().parent
     candidates.extend(
         [
             base_dir / "dist" / "svgviewer-output (3) (1).ico",
             base_dir / "assets" / "icon.ico",
+            base_dir / "icon.icns",
         ]
     )
     for candidate in candidates:
@@ -326,6 +339,10 @@ def _maybe_create_desktop_shortcut() -> None:
             return
 
         if sys.platform == "darwin":
+            # Packaged `.app` bundles are installed directly (e.g. Applications / Desktop);
+            # avoid creating a duplicate launcher bundle pointing inside the running app.
+            if getattr(sys, "frozen", False):
+                return
             desktop_dir.mkdir(parents=True, exist_ok=True)
             app_path = desktop_dir / f"{APP_NAME}.app"
             root_dir = Path(__file__).resolve().parent.parent
@@ -449,15 +466,32 @@ def _maybe_create_desktop_shortcut() -> None:
         desktop_dir.mkdir(parents=True, exist_ok=True)
         desktop_file = desktop_dir / f"{APP_NAME}.desktop"
         if desktop_file.exists():
-            return
+            try:
+                existing_txt = desktop_file.read_text(encoding="utf-8", errors="ignore")
+                if "_MEI" not in existing_txt:
+                    return
+            except Exception:
+                return
 
         dist_bin = work_dir / "dist" / APP_NAME
-        if dist_bin.exists():
+        if getattr(sys, "frozen", False):
+            exec_cmd = f'"{str(Path(sys.executable).resolve())}"'
+        elif dist_bin.exists():
             exec_cmd = f'"{str(dist_bin)}"'
         else:
             exec_cmd = f'"{sys.executable}" "{str(script_path)}"'
 
-        icon_field = f"Icon={icon_path}\n" if icon_path is not None else ""
+        persistent_icon = icon_path
+        if persistent_icon is not None and "_MEI" in str(persistent_icon):
+            try:
+                user_icon = Path.home() / ".local" / "share" / "icons" / "citatio.ico"
+                user_icon.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(str(persistent_icon), str(user_icon))
+                persistent_icon = user_icon
+            except Exception:
+                persistent_icon = None
+
+        icon_field = f"Icon={persistent_icon}\n" if persistent_icon is not None else ""
 
         content = (
             "[Desktop Entry]\n"
@@ -750,6 +784,15 @@ class PlatinumTitleBar(QWidget):
                     on_btn = True
                     break
             if not on_btn:
+                handle = self.window().windowHandle()
+                if (
+                    not sys.platform.startswith("win")
+                    and handle is not None
+                    and handle.startSystemMove()
+                ):
+                    self._drag_pos = None
+                    event.accept()
+                    return
                 self._drag_pos = event.globalPosition().toPoint()
             event.accept()
 
@@ -1246,13 +1289,13 @@ class MainWindow(QMainWindow):
             and handle.startSystemResize(qt_edges)
         ):
             event.accept()
-            return True
+            return
 
         self._manual_resize_edges = qt_edges
         self._resize_last_global = event.globalPosition().toPoint()
         self.grabMouse()
         event.accept()
-        return True
+        return
 
     def _manual_resize_step(self, global_pos: QPoint) -> None:
         if self._manual_resize_edges is None or self._resize_last_global is None:
@@ -1488,7 +1531,32 @@ class MainWindow(QMainWindow):
         QMessageBox.critical(self, APP_NAME, body)
 
 
+def _run_self_test() -> int:
+    """Headless startup check used by CI to verify packaged binaries."""
+    from core.scholar_runner import run_search  # noqa: F401
+    import openpyxl  # noqa: F401
+    import requests  # noqa: F401
+
+    if not os.environ.get("QT_QPA_PLATFORM") and (
+        sys.platform.startswith("linux") and not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
+    ):
+        os.environ["QT_QPA_PLATFORM"] = "offscreen"
+
+    app = QApplication.instance() or QApplication(sys.argv)
+    w = MainWindow()
+    w.close()
+    app.quit()
+    print(f"{APP_NAME} {APP_VERSION} self-test OK")
+    return 0
+
+
 def main() -> int:
+    if "--version" in sys.argv:
+        print(f"{APP_NAME} {APP_VERSION}")
+        return 0
+    if "--self-test" in sys.argv:
+        return _run_self_test()
+
     app = QApplication(sys.argv)
     app.setApplicationName(APP_NAME)
     # Fusion makes combo popups follow QSS instead of semi-transparent native menus (esp. Windows).

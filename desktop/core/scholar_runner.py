@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import requests
 
-APP_USER_AGENT = "Citatio/1.0.9 (https://github.com/SIMI2COOL/Citatio)"
+APP_USER_AGENT = "Citatio/1.1.0 (https://github.com/SIMI2COOL/Citatio)"
 
 HEADERS = [
     "Rank",

@@ -16,7 +16,7 @@ elif [ -f "./assets/icon.ico" ]; then
   ICON_ARG=(--icon "./assets/icon.ico")
 fi
 
-# On macOS we build an .app bundle (no --onefile) so Desktop can launch it naturally.
+# On macOS we build an .app bundle (no --onefile) so Finder/Applications launch it naturally.
 python3 -m PyInstaller \
   --noconfirm \
   --clean \
@@ -25,33 +25,36 @@ python3 -m PyInstaller \
   "${ICON_ARG[@]}" \
   ./Citatio.py
 
-# Ensure the built .app bundle has the correct icon file.
-# Some PyInstaller builds set the icon but Finder may not refresh unless the app
-# bundle contains `Contents/Resources/Icon.icns` referenced by Info.plist.
+# Ensure the built .app bundle has the correct icon and metadata in Info.plist.
 APP_BUNDLE="$SCRIPT_DIR/dist/Citatio.app"
-if [ -d "$APP_BUNDLE" ] && [ -f "./icon.icns" ]; then
-  mkdir -p "$APP_BUNDLE/Contents/Resources"
-  cp "./icon.icns" "$APP_BUNDLE/Contents/Resources/Icon.icns"
+if [ -d "$APP_BUNDLE" ]; then
+  if [ -f "./icon.icns" ]; then
+    mkdir -p "$APP_BUNDLE/Contents/Resources"
+    cp "./icon.icns" "$APP_BUNDLE/Contents/Resources/Icon.icns"
+  fi
 
   python3 - <<PY
-import pathlib, plistlib
+import os, pathlib, plistlib
 
 app_bundle = pathlib.Path(r"$APP_BUNDLE")
 info_plist = app_bundle / "Contents" / "Info.plist"
+version = os.environ.get("CITATIO_VERSION", "1.1.0")
 
 if info_plist.exists():
     with info_plist.open("rb") as f:
         plist = plistlib.load(f)
-    plist["CFBundleIconFile"] = "Icon"
+    if (app_bundle / "Contents" / "Resources" / "Icon.icns").exists():
+        plist["CFBundleIconFile"] = "Icon"
+    plist["CFBundleIdentifier"] = "com.citatio.app"
+    plist["CFBundleShortVersionString"] = version
+    plist["CFBundleVersion"] = version
+    plist["NSHighResolutionCapable"] = True
     with info_plist.open("wb") as f:
         plistlib.dump(plist, f)
 PY
-fi
 
-# Finder icon refresh (best-effort). Touch the bundle so Finder re-reads metadata.
-if [ -d "$APP_BUNDLE" ]; then
+  # Refresh bundle timestamp so Finder re-reads metadata.
   touch "$APP_BUNDLE" 2>/dev/null || true
 fi
 
 echo "Built (macOS): $SCRIPT_DIR/dist/Citatio.app"
-

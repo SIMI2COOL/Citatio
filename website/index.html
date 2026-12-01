@@ -19,7 +19,7 @@
     content="Find and rank the most-cited papers on any topic (OpenAlex). Export clean results to CSV or Excel."
   />
   <meta property="og:image" content="https://download-citatio.vercel.app/og-image.png?v=3" />
-  <meta property="og:image:alt" content="Citatio — find and rank cited papers; download for Windows or Linux" />
+  <meta property="og:image:alt" content="Citatio — find and rank cited papers; download for Windows, macOS, or Linux" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="Citatio" />
   <meta
@@ -441,11 +441,15 @@
         <p class="download-blurb">
           Find and rank the most-cited papers on any topic (OpenAlex). Export clean results to <strong>CSV</strong> or <strong>Excel</strong>.
         </p>
-        <p class="version-line" id="ver-line">Version <strong>v1.0.9</strong></p>
+        <p class="version-line" id="ver-line">Version <strong>v1.1.0</strong></p>
         <div class="dl-actions">
           <a id="dl-win" class="win-btn" href="https://github.com/SIMI2COOL/Citatio/releases/latest">
             <span id="dl-win-label">Checking latest version…</span>
             <img class="dl-btn-icon" src="dl-icon-windows.svg" width="28" height="28" alt="" decoding="async" />
+          </a>
+          <a id="dl-mac" class="win-btn" href="https://github.com/SIMI2COOL/Citatio/releases/latest">
+            <span id="dl-mac-label">Checking latest version…</span>
+            <img class="dl-btn-icon" src="dl-icon-macos.svg" width="28" height="28" alt="" decoding="async" />
           </a>
           <a id="dl-linux" class="win-btn" href="https://github.com/SIMI2COOL/Citatio/releases/latest">
             <span id="dl-linux-label">Checking latest version…</span>
@@ -756,27 +760,33 @@
       document.body.addEventListener("pointerdown", playBootSound, { once: true });
 
       var dlWin = document.getElementById("dl-win");
+      var dlMac = document.getElementById("dl-mac");
       var dlLinux = document.getElementById("dl-linux");
       var dlWinLabel = document.getElementById("dl-win-label");
+      var dlMacLabel = document.getElementById("dl-mac-label");
       var dlLinuxLabel = document.getElementById("dl-linux-label");
       var verLine = document.getElementById("ver-line");
       var err = document.getElementById("err");
       var fallback = "https://github.com/SIMI2COOL/Citatio/releases/latest";
-      var defaultVer = "v1.0.9";
+      var defaultVer = "v1.1.0";
 
       function setBusy(busy) {
         if (busy) {
           dlWin.setAttribute("aria-busy", "true");
+          dlMac.setAttribute("aria-busy", "true");
           dlLinux.setAttribute("aria-busy", "true");
         } else {
           dlWin.removeAttribute("aria-busy");
+          dlMac.removeAttribute("aria-busy");
           dlLinux.removeAttribute("aria-busy");
         }
       }
 
       dlWin.href = fallback;
+      dlMac.href = fallback;
       dlLinux.href = fallback;
       dlWinLabel.textContent = "Checking latest version…";
+      dlMacLabel.textContent = "Checking latest version…";
       dlLinuxLabel.textContent = "Checking latest version…";
       setBusy(true);
 
@@ -789,6 +799,9 @@
           var assets = data.assets || [];
           var exe = assets.find(function (a) {
             return /^Citatio-Setup-.+\.exe$/i.test(a.name);
+          });
+          var mac = assets.find(function (a) {
+            return /^Citatio-macOS-.+\.(dmg|zip)$/i.test(a.name);
           });
           var linux = assets.find(function (a) {
             return /^Citatio-Linux-.+\.tar\.gz$/i.test(a.name);
@@ -807,6 +820,16 @@
             dlWinLabel.textContent = "Open download page (Windows)";
           }
 
+          if (mac && mac.browser_download_url) {
+            dlMac.href = mac.browser_download_url;
+            dlMac.setAttribute("download", mac.name);
+            dlMacLabel.textContent = "Download for macOS";
+          } else {
+            dlMac.href = fallback;
+            dlMac.removeAttribute("download");
+            dlMacLabel.textContent = "macOS build on GitHub Releases";
+          }
+
           if (linux && linux.browser_download_url) {
             dlLinux.href = linux.browser_download_url;
             dlLinux.setAttribute("download", linux.name);
@@ -823,6 +846,9 @@
           if (!exe || !exe.browser_download_url) {
             problems.push("Windows installer (.exe) not attached to this release yet.");
           }
+          if (!mac || !mac.browser_download_url) {
+            problems.push("macOS disk image (Citatio-macOS-….dmg) not attached yet.");
+          }
           if (!linux || !linux.browser_download_url) {
             problems.push("Linux archive (Citatio-Linux-….tar.gz) not attached yet.");
           }
@@ -834,10 +860,13 @@
         })
         .catch(function () {
           dlWin.href = fallback;
+          dlMac.href = fallback;
           dlLinux.href = fallback;
           dlWin.removeAttribute("download");
+          dlMac.removeAttribute("download");
           dlLinux.removeAttribute("download");
           dlWinLabel.textContent = "Open download page";
+          dlMacLabel.textContent = "Open download page";
           dlLinuxLabel.textContent = "Open download page";
           setBusy(false);
           verLine.innerHTML = "Version <strong>" + defaultVer + "</strong>";

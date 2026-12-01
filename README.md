@@ -246,15 +246,15 @@ You can publish Citatio so people download it from a web page, without cloning t
 
 This repository includes one GitHub Actions workflow:
 
-- `.github/workflows/release-publish.yml` — when you **publish** a release, it runs **two jobs in parallel**: Windows (`Citatio-Setup-<version>.exe`) and Linux (`Citatio-Linux-<version>.tar.gz`). You can also run it manually from the **Actions** tab (**Run workflow**).
+- `.github/workflows/release-publish.yml` — when you **publish** a release, it runs **three jobs in parallel**: Windows (`Citatio-Setup-<version>.exe`), macOS (`Citatio-macOS-<version>.dmg`), and Linux (`Citatio-Linux-<version>.tar.gz`). You can also run it manually from the **Actions** tab (**Run workflow**).
 
 ### How to publish each app version
 
 1. Open your GitHub repository in the browser.
 2. Go to **Releases** → **Draft a new release**.
-3. Create a tag like **`v1.0.9`** (or `v1.0.0`) and click **Publish release**.
-4. Wait for the **Release — Windows installer + Linux tarball** workflow to finish (**Actions** tab). It shows two jobs: **Windows (.exe)** and **Linux (.tar.gz)**.
-5. The release should list **`Citatio-Setup-<version>.exe`** and **`Citatio-Linux-<version>.tar.gz`**.
+3. Create a tag like **`v1.1.0`** (or `v1.0.0`) and click **Publish release**.
+4. Wait for the **Release — Windows, macOS & Linux** workflow to finish (**Actions** tab). It shows three jobs: **Windows (.exe)**, **macOS (.dmg)**, and **Linux (.tar.gz)**.
+5. The release should list **`Citatio-Setup-<version>.exe`**, **`Citatio-macOS-<version>.dmg`**, and **`Citatio-Linux-<version>.tar.gz`**.
 
 **Si no arranca ningún Action:** comprobá en **Settings → General** que la rama por defecto sea la que usás (en este proyecto suele ser **`dev`**) y que `.github/workflows/release-publish.yml` esté en esa rama. El tag de la release debe apuntar a un commit que incluya ese archivo.
 

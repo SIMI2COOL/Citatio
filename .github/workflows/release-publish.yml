@@ -1,5 +1,5 @@
 # =============================================================================
-# Se ejecuta al PUBLICAR una release (tag v1.0.8, etc.), o manualmente desde Actions.
+# Se ejecuta al PUBLICAR una release (tag v1.0.9, etc.), o manualmente desde Actions.
 #
 # GitHub ejecuta este workflow según la rama por defecto del repo (aquí: **dev**).
 # Si no corre al publicar un release, comprobá que este archivo exista en `dev` y que el tag
@@ -8,7 +8,7 @@
 # “Run workflow” solo sube artefactos de prueba; no adjunta al release.
 # =============================================================================
 
-name: Release — Windows installer + Linux tarball
+name: Release — Windows, macOS & Linux
 
 on:
   release:
@@ -42,6 +42,12 @@ jobs:
         shell: powershell
         run: .\desktop\build_windows.ps1
 
+      - name: Smoke test Windows executable
+        shell: powershell
+        run: |
+          $p = Start-Process -FilePath .\desktop\dist\Citatio.exe -ArgumentList '--self-test' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Windows self-test failed with exit code $($p.ExitCode)" }
+
       - name: Install Inno Setup
         shell: powershell
         run: choco install innosetup --no-progress -y
@@ -73,6 +79,59 @@ jobs:
         with:
           files: ${{ env.INSTALLER_PATH }}
 
+  macos:
+    name: macOS (.dmg)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build macOS app bundle
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="manual-${{ github.run_number }}"
+          else
+            TAG="${{ github.ref_name }}"
+          fi
+          VERSION="${TAG#v}"
+          SAFE=$(echo "$VERSION" | sed 's/[^0-9A-Za-z._-]/-/g')
+          echo "SAFE_VERSION=$SAFE" >> "$GITHUB_ENV"
+          chmod +x desktop/build_macos.sh
+          (cd desktop && CITATIO_VERSION="$SAFE" ./build_macos.sh)
+
+      - name: Smoke test macOS bundle
+        run: |
+          QT_QPA_PLATFORM=offscreen ./desktop/dist/Citatio.app/Contents/MacOS/Citatio --self-test
+
+      - name: Package macOS disk image (.dmg)
+        run: |
+          DMG="Citatio-macOS-${SAFE_VERSION}.dmg"
+          STAGE=$(mktemp -d)
+          cp -R desktop/dist/Citatio.app "$STAGE/Citatio.app"
+          ln -s /Applications "$STAGE/Applications"
+          hdiutil create -volname "Citatio" -srcfolder "$STAGE" -ov -format UDZO "$DMG"
+          rm -rf "$STAGE"
+          echo "DMG_PATH=$DMG" >> "$GITHUB_ENV"
+          ls -la "$DMG"
+
+      - name: Upload DMG artifact (manual runs only)
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Citatio-macOS-dmg
+          path: ${{ env.DMG_PATH }}
+
+      - name: Attach DMG to release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ env.DMG_PATH }}
+
   linux:
     name: Linux (.tar.gz)
     runs-on: ubuntu-latest
@@ -98,6 +157,11 @@ jobs:
         run: |
           chmod +x desktop/build_linux.sh
           (cd desktop && ./build_linux.sh)
+
+      - name: Smoke test Linux binary
+        run: |
+          chmod +x desktop/dist/Citatio
+          QT_QPA_PLATFORM=offscreen ./desktop/dist/Citatio --self-test
 
       - name: Package release tarball
         run: |

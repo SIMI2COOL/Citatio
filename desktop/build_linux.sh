@@ -7,11 +7,11 @@ cd "$SCRIPT_DIR"
 python3 -m pip install -r ./requirements.txt
 python3 -m pip install pyinstaller
 
-ICON_ARG=()
+ICON_ARGS=()
 if [ -f "./dist/svgviewer-output (3) (1).ico" ]; then
-  ICON_ARG=(--icon "./dist/svgviewer-output (3) (1).ico")
+  ICON_ARGS=(--icon "./dist/svgviewer-output (3) (1).ico" --add-data "./dist/svgviewer-output (3) (1).ico:.")
 elif [ -f "./assets/icon.ico" ]; then
-  ICON_ARG=(--icon "./assets/icon.ico")
+  ICON_ARGS=(--icon "./assets/icon.ico" --add-data "./assets/icon.ico:.")
 fi
 
 # On Linux we build a single executable (no .exe extension) so it can run directly.
@@ -21,8 +21,7 @@ python3 -m PyInstaller \
   --name "Citatio" \
   --onefile \
   --windowed \
-  "${ICON_ARG[@]}" \
+  "${ICON_ARGS[@]}" \
   ./Citatio.py
 
 echo "Built (Linux): $SCRIPT_DIR/dist/Citatio"
-
