@@ -6,7 +6,7 @@
   <title>Citatio</title>
   <meta
     name="description"
-    content="Find and rank the most-cited papers on any topic (Google Scholar). Export clean results to CSV or Excel."
+    content="Find and rank the most-cited papers on any topic (OpenAlex). Export clean results to CSV or Excel."
   />
   <link rel="canonical" href="https://download-citatio.vercel.app/" />
   <!-- Open Graph / WhatsApp — title is short “Citatio”; description explains the app -->
@@ -16,7 +16,7 @@
   <meta property="og:title" content="Citatio" />
   <meta
     property="og:description"
-    content="Find and rank the most-cited papers on any topic (Google Scholar). Export clean results to CSV or Excel."
+    content="Find and rank the most-cited papers on any topic (OpenAlex). Export clean results to CSV or Excel."
   />
   <meta property="og:image" content="https://download-citatio.vercel.app/og-image.png?v=3" />
   <meta property="og:image:alt" content="Citatio — find and rank cited papers; download for Windows or Linux" />
@@ -24,7 +24,7 @@
   <meta name="twitter:title" content="Citatio" />
   <meta
     name="twitter:description"
-    content="Find and rank the most-cited papers on any topic (Google Scholar). Export clean results to CSV or Excel."
+    content="Find and rank the most-cited papers on any topic (OpenAlex). Export clean results to CSV or Excel."
   />
   <meta name="twitter:image" content="https://download-citatio.vercel.app/og-image.png?v=3" />
   <style>
@@ -439,9 +439,9 @@
       <div class="win-body">
         <img class="hero-logo" src="logo.ico" width="80" height="80" alt="Citatio" />
         <p class="download-blurb">
-          Find and rank the most-cited papers on any topic (Google Scholar). Export clean results to <strong>CSV</strong> or <strong>Excel</strong>.
+          Find and rank the most-cited papers on any topic (OpenAlex). Export clean results to <strong>CSV</strong> or <strong>Excel</strong>.
         </p>
-        <p class="version-line" id="ver-line">Version <strong>v1.0.8</strong></p>
+        <p class="version-line" id="ver-line">Version <strong>v1.0.9</strong></p>
         <div class="dl-actions">
           <a id="dl-win" class="win-btn" href="https://github.com/SIMI2COOL/Citatio/releases/latest">
             <span id="dl-win-label">Checking latest version…</span>
@@ -762,7 +762,7 @@
       var verLine = document.getElementById("ver-line");
       var err = document.getElementById("err");
       var fallback = "https://github.com/SIMI2COOL/Citatio/releases/latest";
-      var defaultVer = "v1.0.8";
+      var defaultVer = "v1.0.9";
 
       function setBusy(busy) {
         if (busy) {

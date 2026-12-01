@@ -1,11 +1,11 @@
 # Citatio
 
-Citatio finds and ranks the most-cited papers on any topic using Google Scholar, and exports the results as a clean CSV or XLSX file.
+Citatio finds and ranks the most-cited academic papers on any topic (using OpenAlex, with Crossref and Semantic Scholar fallbacks), and exports the results as a clean CSV or XLSX file.
 
 ## Install & run (all systems)
 
 Citatio runs on Windows, macOS, and Linux (as a normal Python program).
-If Google Scholar blocks requests, the app will show a friendly message—try fewer queries / wait a bit.
+It queries open academic APIs directly so searches work reliably without Google Scholar CAPTCHAs or blocks.
 
 Prerequisites:
 - Python 3.10+
@@ -252,7 +252,7 @@ This repository includes one GitHub Actions workflow:
 
 1. Open your GitHub repository in the browser.
 2. Go to **Releases** → **Draft a new release**.
-3. Create a tag like **`v1.0.8`** (or `v1.0.0`) and click **Publish release**.
+3. Create a tag like **`v1.0.9`** (or `v1.0.0`) and click **Publish release**.
 4. Wait for the **Release — Windows installer + Linux tarball** workflow to finish (**Actions** tab). It shows two jobs: **Windows (.exe)** and **Linux (.tar.gz)**.
 5. The release should list **`Citatio-Setup-<version>.exe`** and **`Citatio-Linux-<version>.tar.gz`**.
 

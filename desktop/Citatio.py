@@ -45,6 +45,7 @@ from theme import LIGHT, palette_for_mode, qss
 
 
 APP_NAME = "Citatio"
+APP_VERSION = "1.0.9"
 
 
 def _windows_native_clear_maximized(window: QWidget) -> None:
@@ -129,16 +130,24 @@ def _make_combo_popup_opaque(combo: QComboBox, field_bg: str | None = None) -> N
 
 def _resolve_dist_icon() -> Path | None:
     """
-    Return the icon file shipped in `dist/` (if present).
-    Used for the Desktop shortcut icon on platforms that support it.
+    Return the icon file shipped alongside the app or in `dist/` (if present).
+    Used for the window icon and Desktop shortcut icon on platforms that support it.
     """
+    candidates = []
+    if getattr(sys, "frozen", False):
+        exe_dir = Path(sys.executable).resolve().parent
+        candidates.append(exe_dir / "svgviewer-output (3) (1).ico")
     base_dir = Path(__file__).resolve().parent
-    # Keep aligned with the existing window icon lookup.
-    ico = base_dir / "dist" / "svgviewer-output (3) (1).ico"
-    if ico.exists():
-        return ico
-    asset_ico = base_dir / "assets" / "icon.ico"
-    return asset_ico if asset_ico.exists() else None
+    candidates.extend(
+        [
+            base_dir / "dist" / "svgviewer-output (3) (1).ico",
+            base_dir / "assets" / "icon.ico",
+        ]
+    )
+    for candidate in candidates:
+        if candidate.exists():
+            return candidate
+    return None
 
 
 def _desktop_dir() -> Path:
@@ -281,7 +290,12 @@ def _maybe_create_desktop_shortcut() -> None:
             link_path = desktop_dir / f"{APP_NAME}.lnk"
 
             exe_path = work_dir / "dist" / f"{APP_NAME}.exe"
-            if exe_path.exists():
+            if getattr(sys, "frozen", False):
+                frozen_exe = Path(sys.executable).resolve()
+                target_path = str(frozen_exe)
+                arguments = ""
+                working_directory = str(frozen_exe.parent)
+            elif exe_path.exists():
                 target_path = str(exe_path)
                 arguments = ""
                 working_directory = str(exe_path.parent)
@@ -479,9 +493,9 @@ def _sanitize_filename(s: str) -> str:
 
 
 def _load_runner():
-    from core.scholar_runner import run_search_semantic_scholar
+    from core.scholar_runner import run_search
 
-    return run_search_semantic_scholar
+    return run_search
 
 
 @dataclass(frozen=True)
@@ -579,15 +593,6 @@ class SearchWorker(QObject):
             run_search = _load_runner()
 
             keyword = self.params.keyword.strip()
-            # If the user wraps the keyword in quotes, treat it as an exact title match.
-            # Examples: `"UE-Mercosur"` or `'UE-Mercosur'`
-            phrase: str | None = None
-            if len(keyword) >= 2:
-                if (keyword[0] == '"' and keyword[-1] == '"') or (keyword[0] == "'" and keyword[-1] == "'"):
-                    inner = keyword[1:-1].strip()
-                    phrase = inner if inner else None
-
-            # Allow larger pulls, but cap to reduce bans.
             nresults = max(10, min(100, int(self.params.nresults)))
 
             self.progress.emit(15)
@@ -600,12 +605,8 @@ class SearchWorker(QObject):
                 langfilter="All" if self.params.langfilter == "All" else [self.params.langfilter],
                 debug=False,
                 delay_seconds=2.5 if self.params.extra_delay else 1.0,
-                request_timeout=10,
+                request_timeout=15,
             )
-
-            if phrase:
-                lowered = phrase.lower()
-                rows = [row for row in rows if lowered in str(row[2]).lower()]
 
             if not rows:
                 raise RuntimeError("No results found. Try a different keyword.")
@@ -842,16 +843,13 @@ class MainWindow(QMainWindow):
         self._theme_mode = "light"
         self._pal = palette_for_mode(self._theme_mode)
         self._save_dir = Path.home() / "Downloads"
-        self.setWindowTitle(APP_NAME)
+        self.setWindowTitle(f"{APP_NAME} v{APP_VERSION}")
         self.setMinimumSize(980, 640)
 
         self.setWindowFlags(Qt.FramelessWindowHint | Qt.Window)
 
-        # Prefer the explicitly provided icon from your dist folder.
-        icon_path = Path(__file__).resolve().parent / "dist" / "svgviewer-output (3) (1).ico"
-        if not icon_path.exists():
-            icon_path = Path(__file__).resolve().parent / "assets" / "icon.ico"
-        if icon_path.exists():
+        icon_path = _resolve_dist_icon()
+        if icon_path is not None and icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
 
         # Frameless window frame — thick outer bevel (matches BevelFrame thickness).
@@ -1475,13 +1473,19 @@ class MainWindow(QMainWindow):
         self.status.setText("Failed.")
         self.progress.setValue(0)
         self.run_btn.setEnabled(True)
-        QMessageBox.critical(
-            self,
-            APP_NAME,
-            "Google Scholar blocked the request or the network timed out.\n\n"
-            f"Details:\n{message}\n\n"
-            "Tip: try fewer searches, wait a few minutes, then try again.",
-        )
+        if "no results found" in message.lower():
+            body = (
+                "No papers matched your search.\n\n"
+                f"Details:\n{message}\n\n"
+                "Tip: try broader keywords, remove quotes, or widen the year/language filters."
+            )
+        else:
+            body = (
+                "The academic search request could not be completed.\n\n"
+                f"Details:\n{message}\n\n"
+                "Tip: check your internet connection, wait a moment, and try again."
+            )
+        QMessageBox.critical(self, APP_NAME, body)
 
 
 def main() -> int:
